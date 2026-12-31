@@ -15,72 +15,79 @@ html,body{margin:0;height:100%;background:#06100e;color:#eef4f1;font-family:-app
 .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
 .card{width:100%;max-width:360px;background:#0f1d19;border:1px solid #1e3530;border-radius:22px;padding:26px 20px;text-align:center;display:none}
 h1{margin:0 0 6px;font-size:30px;color:#f5c451}
-p{margin:0 0 18px;color:#8fa9a1;font-size:14px}
-input{width:100%;box-sizing:border-box;height:52px;border-radius:14px;border:1px solid #1e3530;background:#0a1512;color:#eef4f1;font-size:15px;padding:0 14px;direction:ltr;text-align:center}
+p{margin:0 0 18px;color:#8fa9a1;font-size:14px;line-height:1.7}
+input{width:100%;box-sizing:border-box;height:52px;border-radius:14px;border:1px solid #1e3530;background:#0a1512;color:#eef4f1;font-size:17px;padding:0 14px;text-align:center}
 button{width:100%;height:52px;margin-top:12px;border:0;border-radius:14px;background:linear-gradient(180deg,#f5c451,#e2a52a);color:#2a1b00;font-size:17px;font-weight:800}
+button.sec{background:#18302a;color:#eef4f1;border:1px solid #1e3530}
 .msg{min-height:20px;margin-top:10px;font-size:13px;color:#ff9a6b}
 .spin{color:#8fa9a1;font-size:15px}
+.big{font-size:44px;margin-bottom:6px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="spin" id="spin">…</div>
-  <div class="card" id="card">
+  <div class="card" id="ask">
     <h1>♠ لوروب</h1>
-    <p>الصق المفتاح لتفوت</p>
-    <input id="k" type="password" placeholder="المفتاح" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <button id="go">دخول</button>
+    <p>اكتب اسمك واطلب دخول</p>
+    <input id="nm" maxlength="20" placeholder="اسمك" autocomplete="off">
+    <button id="send">اطلب دخول</button>
     <div class="msg" id="msg"></div>
+  </div>
+  <div class="card" id="wait">
+    <div class="big">⏳</div>
+    <h1 style="font-size:22px">طلبك وصل</h1>
+    <p>استنى الموافقة، وأول ما تنقبل بيفتح التطبيق لحاله.</p>
+    <button class="sec" id="chk">تحقق هلأ</button>
+    <div class="msg" id="msg2"></div>
   </div>
 </div>
 <script>
 (function(){
-  var TK = "lorob_gh_token", APP = "lurup_app_html";
-  var SRC = "https://api.github.com/repos/Maherniculas/lurup-data/contents/app.html?ref=main";
+  var API = "https://damp-base-1d64.itanbieh.workers.dev", DEV = "lurup_dev", APP = "lurup_app_html";
   function get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
   function set(k, v){ try{ v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} }
-  function decKey(v){
-    v = (v || "").trim().replace(/\s/g, "");
-    if (/^LRB-/i.test(v)){ try{ var b = v.slice(4).replace(/-/g, "+").replace(/_/g, "/"); while (b.length % 4) b += "="; return "github_pat_" + atob(b); }catch(e){ return ""; } }
-    return v;
-  }
+  function dev(){ try{ return JSON.parse(get(DEV)); }catch(e){ return null; } }
+  function $(id){ return document.getElementById(id); }
+  function screen(id){ $("spin").style.display = "none"; ["ask","wait"].forEach(function(x){ $(x).style.display = x === id ? "block" : "none"; }); }
   function show(html){ document.open(); document.write(html); document.close(); }
-  function keyScreen(m){
-    document.getElementById("spin").style.display = "none";
-    document.getElementById("card").style.display = "block";
-    document.getElementById("msg").textContent = m || "";
-  }
-  function fetchApp(tk, ms){
+  function call(path, body, ms){
+    var d = dev();
     return new Promise(function(res, rej){
-      var done = false, t = setTimeout(function(){ if (!done){ done = true; rej("timeout"); } }, ms);
-      fetch(SRC + "&t=" + Date.now(), { headers: { Accept: "application/vnd.github.raw", Authorization: "Bearer " + tk }, cache: "no-store" })
-        .then(function(r){
-          if (r.status === 401 || r.status === 403 || r.status === 404) throw "bad";
-          if (!r.ok) throw "net";
-          return r.text();
-        })
-        .then(function(h){ if (!done){ done = true; clearTimeout(t); res(h); } })
+      var done = false, t = setTimeout(function(){ if (!done){ done = true; rej("timeout"); } }, ms || 20000);
+      fetch(API + path, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", "X-Dev": d ? d.id : "", "X-Sec": d ? d.sec : "" }, body: body ? JSON.stringify(body) : undefined, cache: "no-store" })
+        .then(function(r){ return (path === "/app" && r.ok) ? r.text().then(function(t){ return { html: t }; }) : r.json().then(function(j){ j._s = r.status; return j; }); })
+        .then(function(j){ if (!done){ done = true; clearTimeout(t); res(j); } })
         .catch(function(e){ if (!done){ done = true; clearTimeout(t); rej(e); } });
     });
   }
-  function boot(){
-    var tk = get(TK), cached = get(APP);
-    if (!tk){ keyScreen(""); return; }
-    fetchApp(tk, cached ? 4000 : 20000).then(function(h){ set(APP, h); show(h); }, function(e){
-      if (e === "bad"){ set(APP, null); set(TK, null); keyScreen("المفتاح ما عاد شغال"); return; }
-      if (cached) show(cached); else keyScreen("ما في اتصال، جرّب كمان مرة");
+  var poll = null;
+  function openApp(ms){
+    var cached = get(APP);
+    return call("/app", null, ms).then(function(j){
+      if (j.html){ set(APP, j.html); show(j.html); return true; }
+      if (j.st === "pending"){ screen("wait"); startPoll(); return false; }
+      set(DEV, null); set(APP, null); screen("ask"); return false;
+    }, function(){
+      if (cached){ show(cached); return true; }
+      screen(dev() ? "wait" : "ask"); $("msg2").textContent = "ما في اتصال، جرّب كمان مرة"; return false;
     });
   }
-  document.getElementById("go").onclick = function(){
-    var v = decKey(document.getElementById("k").value);
-    if (!v){ document.getElementById("msg").textContent = "المفتاح مش صحيح"; return; }
-    document.getElementById("msg").textContent = "…";
-    fetchApp(v, 20000).then(function(h){ set(TK, v); set(APP, h); show(h); }, function(e){
-      document.getElementById("msg").textContent = e === "bad" ? "المفتاح ما زبط، تأكد إنك نسخته كامل" : "ما في اتصال، جرّب كمان مرة";
-    });
+  function startPoll(){ if (poll) return; poll = setInterval(function(){ call("/status", null, 10000).then(function(j){ if (j.st === "ok"){ clearInterval(poll); poll = null; openApp(20000); } else if (j.st === "none"){ clearInterval(poll); poll = null; set(DEV, null); screen("ask"); $("msg").textContent = "انرفض الطلب"; } }, function(){}); }, 8000); }
+  $("send").onclick = function(){
+    var name = $("nm").value.trim();
+    if (!name){ $("msg").textContent = "اكتب اسمك"; return; }
+    $("msg").textContent = "…";
+    var body = { name: name }, owner = get("lorob_gh_token");
+    if (owner) body.owner = owner;
+    call("/request", body).then(function(j){
+      if (!j.id){ $("msg").textContent = "ما زبط، جرّب كمان شوي"; return; }
+      set(DEV, JSON.stringify({ id: j.id, sec: j.sec }));
+      if (j.st === "ok"){ set("lorob_gh_token", null); openApp(20000); } else { screen("wait"); startPoll(); }
+    }, function(){ $("msg").textContent = "ما في اتصال، جرّب كمان مرة"; });
   };
-  document.getElementById("k").addEventListener("keydown", function(e){ if (e.key === "Enter") document.getElementById("go").click(); });
-  boot();
+  $("chk").onclick = function(){ $("msg2").textContent = "…"; openApp(15000).then(function(ok){ if (!ok && dev()) $("msg2").textContent = "لسا ما انقبلت"; }); };
+  if (dev()) openApp(get(APP) ? 4000 : 20000); else screen("ask");
 })();
 </script>
 </body>
