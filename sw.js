@@ -1,5 +1,5 @@
 // بستوني: يشتغل بدون إنترنت، ودايمًا بيجيب آخر نسخة لما يكون في نت
-const CACHE = "lurup-v3";
+const CACHE = "lurup-v4";
 const FILES = ["./", "./index.html", "./manifest.json", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
@@ -10,6 +10,7 @@ self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (url.hostname === "api.github.com" || url.hostname === "raw.githubusercontent.com") return;   // السجل دايمًا من النت
   if (url.origin !== location.origin){
+    if (!/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) return;   // السيرفر والـ API: دايمًا من النت
     // الخطوط: من الكاش إذا موجودة
     e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(res => { const c = res.clone(); caches.open(CACHE).then(cc => cc.put(e.request, c)); return res; }).catch(() => r)));
     return;
